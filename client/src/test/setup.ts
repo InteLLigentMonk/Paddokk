@@ -12,3 +12,12 @@ Object.defineProperty(window, "matchMedia", {
     dispatchEvent: () => false,
   }),
 });
+
+// jsdom has no FontFaceSet; Mantine's autosize Textarea re-measures on
+// document.fonts "loadingdone", so give it a no-op event target.
+if (!("fonts" in document)) {
+  Object.defineProperty(document, "fonts", {
+    configurable: true,
+    value: new EventTarget(),
+  });
+}
