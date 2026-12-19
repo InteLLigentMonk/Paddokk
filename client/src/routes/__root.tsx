@@ -25,6 +25,7 @@ import { ConsentBanner } from "../components/consent";
 import { ErrorPage } from "../components/common/error-page";
 import { NotFoundPage } from "../components/common/not-found-page";
 import { reportError } from "../lib/error-reporting";
+import type { ErrorComponentProps } from "@tanstack/react-router";
 import type { ConsentRecord } from "../lib/consent";
 import type { QueryClient } from "@tanstack/react-query";
 
@@ -89,13 +90,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
   notFoundComponent: NotFoundPage,
 });
 
-function RootErrorComponent({
-  error,
-  reset,
-}: {
-  error: Error;
-  reset: () => void;
-}) {
+function RootErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
