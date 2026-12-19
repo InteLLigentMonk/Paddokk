@@ -15,8 +15,8 @@ import { AlertCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useJourneyPostsInfinite } from "@/hooks/use-journey-detail";
 import { JourneyDetailHeader } from "@/components/journeys/journey-detail-header";
-import { JourneyCreatePostBar } from "@/components/journeys/journey-create-post-bar";
-import { JourneyPostCard } from "@/components/journeys/journey-post-card";
+import { JourneyPostComposer } from "@/components/journeys/journey-post-composer";
+import { JourneyTimeline } from "@/components/journeys/journey-timeline";
 import { userJourneyBySlugQueryOptions } from "@/lib/api/users.queries";
 import { isNotFoundError } from "@/lib/api/error-resolver";
 
@@ -87,27 +87,36 @@ function JourneyDetailPage() {
 
         {!journeyError && journey && <JourneyDetailHeader journey={journey} />}
 
-        {journey?.isOwner && <JourneyCreatePostBar journey={journey} />}
-
         {postsError && (
           <Alert icon={<AlertCircle size={16} />} title="Error" color="red">
             Could not load posts. Please try again.
           </Alert>
         )}
 
-        {postsLoading && <PostsLoadingSkeleton />}
+        {journey && (
+          <Box maw={760} w="100%" mx="auto">
+            <JourneyTimeline
+              journey={journey}
+              posts={posts}
+              composer={
+                journey.isOwner ? (
+                  <JourneyPostComposer journey={journey} />
+                ) : undefined
+              }
+              showJourneyStart={
+                !postsLoading && !hasNextPage && posts.length > 0
+              }
+            />
 
-        {!postsLoading && !postsError && posts.length === 0 && (
-          <Center py="xl">
-            <Text c="dimmed">No posts yet.</Text>
-          </Center>
+            {postsLoading && <PostsLoadingSkeleton />}
+
+            {!postsLoading && !postsError && posts.length === 0 && (
+              <Center py="xl">
+                <Text c="dimmed">No posts yet.</Text>
+              </Center>
+            )}
+          </Box>
         )}
-
-        <Stack gap="lg">
-          {posts.map((post) => (
-            <JourneyPostCard key={String(post.id)} post={post} />
-          ))}
-        </Stack>
 
         <Box ref={ref} h={1} aria-hidden />
 

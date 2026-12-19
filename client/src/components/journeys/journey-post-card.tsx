@@ -1,101 +1,80 @@
 import { useEffect, useRef, useState } from "react";
-import { Anchor, AspectRatio, Button, Card, Group, Stack } from "@mantine/core";
-import { Carousel } from "@mantine/carousel";
+import {
+  Anchor,
+  Box,
+  Button,
+  Group,
+  Stack,
+  Text,
+  UnstyledButton,
+} from "@mantine/core";
 import { ChevronDown, ChevronUp, MessageSquare } from "lucide-react";
-import { JourneyPostCommentsModal } from "./journey-post-comments-modal";
+import { JourneyPostComments } from "./journey-post-comments";
 import { PostImageModal } from "./journey-post-image-modal";
-import type { JourneyPostDto } from "@/generated/api/schemas";
+import classes from "./journey-post-card.module.css";
+import type { JourneyTimelineEntry } from "./build-journey-timeline";
+import type { JourneyPostImageDto } from "@/generated/api/schemas";
 import { CdnImage } from "@/components/shared/cdn-image";
-import { OwnerLink } from "@/components/common/owner-link";
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("sv-SE", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-interface PostHeaderProps {
-  post: JourneyPostDto;
-}
-
-function PostHeader({ post }: PostHeaderProps) {
-  return (
-    <OwnerLink
-      target={{ kind: "user", username: post.userUsername }}
-      avatarUrl={post.userAvatarUrl}
-      primaryText={post.userDisplayName}
-      secondaryText={
-        <>
-          {formatDate(post.createdAt)}
-          {post.isEdited && " · redigerad"}
-        </>
-      }
-      avatarSize="md"
-      avatarRadius="xl"
-    />
-  );
-}
+const MAX_VISIBLE_IMAGES = 3;
 
 interface PostImagesProps {
-  images: JourneyPostDto["images"];
-  onImageClick: (index: number) => void;
+  images: Array<JourneyPostImageDto>;
+  onOpen: (index: number) => void;
 }
 
-function PostImages({ images, onImageClick }: PostImagesProps) {
-  if (images.length === 0) return null;
-
-  const sorted = [...images].sort(
-    (a, b) => Number(a.sortOrder) - Number(b.sortOrder),
-  );
-
-  const imgStyle = { cursor: "pointer" };
-
-  if (sorted.length === 1) {
-    return (
-      <AspectRatio ratio={16 / 9}>
-        <CdnImage
-          src={sorted[0].imageUrl}
-          width={1200}
-          alt={sorted[0].caption ?? ""}
-          radius="sm"
-          fit="cover"
-          onClick={() => onImageClick(0)}
-          style={imgStyle}
-        />
-      </AspectRatio>
-    );
-  }
+function PostImages({ images, onOpen }: PostImagesProps) {
+  const visible = images.slice(0, MAX_VISIBLE_IMAGES);
+  const hiddenCount = images.length - visible.length;
+  const layout =
+    visible.length === 1
+      ? classes.single
+      : visible.length === 2
+        ? classes.pair
+        : classes.gallery;
 
   return (
-    <AspectRatio ratio={16 / 9}>
-      <Carousel height="100%" slideSize="100%" slideGap="xs">
-        {sorted.map((img, i) => (
-          <Carousel.Slide key={String(img.id)}>
+    <Box className={`${classes.images} ${layout}`}>
+      {visible.map((image, index) => {
+        const isLastWithMore = hiddenCount > 0 && index === visible.length - 1;
+        return (
+          <UnstyledButton
+            key={String(image.id)}
+            className={classes.tile}
+            onClick={() => onOpen(index)}
+            aria-label={
+              isLastWithMore
+                ? `View image ${index + 1} of ${images.length} and ${hiddenCount} more`
+                : `View image ${index + 1} of ${images.length}`
+            }
+          >
             <CdnImage
-              src={img.imageUrl}
-              width={1200}
-              alt={img.caption ?? ""}
+              src={image.imageUrl}
+              width={index === 0 ? 1200 : 600}
+              alt={image.caption ?? ""}
               fit="cover"
+              w="100%"
               h="100%"
-              onClick={() => onImageClick(i)}
-              style={imgStyle}
             />
-          </Carousel.Slide>
-        ))}
-      </Carousel>
-    </AspectRatio>
+            {isLastWithMore && (
+              <Box className={classes.more} aria-hidden>
+                +{hiddenCount}
+              </Box>
+            )}
+          </UnstyledButton>
+        );
+      })}
+    </Box>
   );
 }
 
 interface PostTextProps {
-  text: string;
+  html: string;
+  /** Text-only posts get larger type, since the words are the whole post. */
+  prominent: boolean;
 }
 
-function PostText({ text }: PostTextProps) {
+function PostText({ html, prominent }: PostTextProps) {
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -104,32 +83,30 @@ function PostText({ text }: PostTextProps) {
     if (ref.current) {
       setOverflows(ref.current.scrollHeight > ref.current.clientHeight + 1);
     }
-  }, [text]);
+  }, [html]);
 
   return (
     <Stack gap="xs">
-      <div
+      {/* textContent is sanitized by the API before it is stored. */}
+      <Text
+        component="div"
         ref={ref}
-        dangerouslySetInnerHTML={{ __html: text }}
-        style={{
-          wordBreak: "break-word",
-          ...(!expanded && {
-            display: "-webkit-box",
-            WebkitLineClamp: 8,
-            WebkitBoxOrient: "vertical",
-            overflow: "hidden",
-          }),
-        }}
+        fz={prominent ? "lg" : "md"}
+        fw={prominent ? 500 : undefined}
+        className={
+          expanded ? classes.text : `${classes.text} ${classes.clamped}`
+        }
+        dangerouslySetInnerHTML={{ __html: html }}
       />
       {(overflows || expanded) && (
         <Anchor
           component="button"
-          size="xs"
-          onClick={() => setExpanded((v) => !v)}
+          size="sm"
+          onClick={() => setExpanded((value) => !value)}
         >
           <Group gap={4} align="center" wrap="nowrap">
             {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            {expanded ? "Visa mindre" : "Visa mer"}
+            {expanded ? "Show less" : "Show more"}
           </Group>
         </Anchor>
       )}
@@ -138,68 +115,81 @@ function PostText({ text }: PostTextProps) {
 }
 
 interface JourneyPostCardProps {
-  post: JourneyPostDto;
+  entry: JourneyTimelineEntry;
+  /** Posts by someone else (e.g. a team member) name their author. */
+  journeyOwnerUsername: string;
 }
 
-export function JourneyPostCard({ post }: JourneyPostCardProps) {
-  const [commentModalOpen, setCommentModalOpen] = useState(false);
+export function JourneyPostCard({
+  entry,
+  journeyOwnerUsername,
+}: JourneyPostCardProps) {
+  const { post } = entry;
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  const sortedImages = [...post.images].sort(
+  const images = [...post.images].sort(
     (a, b) => Number(a.sortOrder) - Number(b.sortOrder),
   );
+  const commentCount = Number(post.commentCount);
+  const showAuthor = post.userUsername !== journeyOwnerUsername;
 
   return (
-    <>
-      <Card
-        withBorder
-        radius="md"
-        padding="sm"
-        bg="light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6))"
-      >
-        <Card.Section withBorder inheritPadding py="sm">
-          <PostHeader post={post} />
-        </Card.Section>
-        {post.images.length > 0 && (
-          <Card.Section>
-            <PostImages images={post.images} onImageClick={setLightboxIndex} />
-          </Card.Section>
+    <Box component="article">
+      <Stack gap="sm">
+        <Text size="sm" c="dimmed" fw={600}>
+          <Text span hiddenFrom="sm" inherit>
+            {entry.dayOfMonth} {entry.monthShort} ·{" "}
+          </Text>
+          Day {entry.dayNumber} · {entry.time}
+          {showAuthor && ` · ${post.userDisplayName}`}
+          {post.isEdited && " · edited"}
+        </Text>
+
+        {post.textContent && (
+          <PostText html={post.textContent} prominent={images.length === 0} />
         )}
-        <Card.Section
-          withBorder
-          inheritPadding
-          py="sm"
-          bg="light-dark(var(--mantine-color-white), var(--mantine-color-dark-8))"
-        >
-          {post.textContent && <PostText text={post.textContent} />}
-        </Card.Section>
-        <Card.Section withBorder inheritPadding py="xs">
+
+        {images.length > 0 && (
+          <PostImages images={images} onOpen={setLightboxIndex} />
+        )}
+
+        <Group>
           <Button
             variant="subtle"
-            size="sm"
+            color="gray"
+            size="compact-sm"
+            ml={-8}
             leftSection={<MessageSquare size={14} />}
-            onClick={() => setCommentModalOpen(true)}
+            aria-expanded={commentsOpen}
+            onClick={() => setCommentsOpen((open) => !open)}
           >
-            {Number(post.commentCount) > 0
-              ? `${Number(post.commentCount)}`
-              : "Comment"}
+            {commentsOpen
+              ? "Hide comments"
+              : commentCount > 0
+                ? `${commentCount} ${commentCount === 1 ? "comment" : "comments"}`
+                : "Comment"}
           </Button>
-        </Card.Section>
-      </Card>
+        </Group>
 
-      {/* Mobile comments modal */}
-      <JourneyPostCommentsModal
-        post={commentModalOpen ? post : null}
-        onClose={() => setCommentModalOpen(false)}
-      />
+        {commentsOpen && (
+          <Box className={classes.comments}>
+            <JourneyPostComments
+              postId={Number(post.id)}
+              isPostOwner={post.isOwner}
+            />
+          </Box>
+        )}
+      </Stack>
 
       {lightboxIndex !== null && (
         <PostImageModal
-          images={sortedImages}
+          images={images}
           initialIndex={lightboxIndex}
+          title={`${entry.dayOfMonth} ${entry.monthShort} · Day ${entry.dayNumber}`}
           onClose={() => setLightboxIndex(null)}
         />
       )}
-    </>
+    </Box>
   );
 }
