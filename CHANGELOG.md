@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.50.1](https://github.com/InteLLigentMonk/Paddokk/compare/v0.50.0...v0.50.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** upgrade tanstack start to patch server function xss ([#286](https://github.com/InteLLigentMonk/Paddokk/issues/286)) ([6c34356](https://github.com/InteLLigentMonk/Paddokk/commit/6c343561fcc08853f97f878fb778d5ec61d21096))
+
 ## [0.50.0](https://github.com/InteLLigentMonk/Paddokk/compare/v0.49.0...v0.50.0) (2026-06-28)
 
 
