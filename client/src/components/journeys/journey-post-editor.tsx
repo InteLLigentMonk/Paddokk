@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import {
   ActionIcon,
   Badge,
@@ -7,7 +7,6 @@ import {
   Group,
   Image,
   Loader,
-  Modal,
   SimpleGrid,
   Stack,
   Text,
@@ -37,7 +36,7 @@ const SUBSCRIPTION_TIER_LABELS: Record<number, string> = {
 };
 
 interface UploadedImage {
-  tempId: string;
+  temporaryId: string;
   imageUrl: string;
   caption: string;
   sortOrder: number;
@@ -45,32 +44,42 @@ interface UploadedImage {
   isUploading: boolean;
 }
 
-interface JourneyCreatePostModalProps {
+interface JourneyPostEditorProps {
   journey: JourneyDto;
-  opened: boolean;
+  /** HTML to start from, e.g. what was typed in the quick composer. */
+  initialContent?: string;
+  /** Open the file picker straight away (the composer's photo button). */
+  openFilePickerOnMount?: boolean;
+  /** Called after a cancel or a successful publish. */
   onClose: () => void;
 }
 
-export function JourneyCreatePostModal({
+// The full post editor: rich text, photo uploads with captions and the
+// subscription image limit. Rendered in place by the composer, not in a modal.
+export function JourneyPostEditor({
   journey,
-  opened,
+  initialContent = "",
+  openFilePickerOnMount = false,
   onClose,
-}: JourneyCreatePostModalProps) {
+}: JourneyPostEditorProps) {
   const notifications = useNotifications();
-  const [content, setContent] = useState("");
-  const [editorKey, setEditorKey] = useState(0);
+  const [content, setContent] = useState(initialContent);
   const [images, setImages] = useState<Array<UploadedImage>>([]);
+  const openFilePickerRef = useRef<() => void>(null);
 
   const journeyId = Number(journey.id);
+
+  useEffect(() => {
+    if (openFilePickerOnMount) openFilePickerRef.current?.();
+  }, [openFilePickerOnMount]);
 
   const { data: imageLimits } = useQuery({
     queryKey: carKeys.imageLimits,
     queryFn: () => getImageLimitsFn(),
-    enabled: opened,
   });
 
   const maxImages = Number(imageLimits?.maxImagesPerPost ?? 1);
-  const uploadedCount = images.filter((img) => !img.isUploading).length;
+  const uploadedCount = images.filter((image) => !image.isUploading).length;
   const canAddMoreImages = images.length < maxImages;
   const tierLabel =
     SUBSCRIPTION_TIER_LABELS[Number(imageLimits?.subscriptionTier ?? 0)] ??
@@ -78,44 +87,39 @@ export function JourneyCreatePostModal({
 
   const { mutate: createPost, isPending } = useCreateJourneyPost(journeyId);
 
-  const resetForm = () => {
-    setContent("");
-    setEditorKey((k) => k + 1);
-    setImages([]);
-  };
-
-  const cleanupImages = async (toClean: Array<UploadedImage>) => {
-    const uploaded = toClean.filter((img) => img.imageUrl && !img.isUploading);
+  const cleanupImages = async (imagesToClean: Array<UploadedImage>) => {
+    const uploaded = imagesToClean.filter(
+      (image) => image.imageUrl && !image.isUploading,
+    );
     await Promise.all(
-      uploaded.map((img) =>
+      uploaded.map((image) =>
         journeysDeleteJourneyPostImage(journeyId, {
           journeyId,
-          imageUrl: img.imageUrl,
+          imageUrl: image.imageUrl,
         }).catch(() => {}),
       ),
     );
-    toClean.forEach((img) => URL.revokeObjectURL(img.previewUrl));
+    imagesToClean.forEach((image) => URL.revokeObjectURL(image.previewUrl));
   };
 
-  const handleClose = async () => {
+  const handleCancel = async () => {
     await cleanupImages(images);
-    resetForm();
     onClose();
   };
 
   // Uploads a single file as its own optimistic preview entry. Standalone and
   // idempotent, so a connection failure can offer a Retry that simply re-runs it.
   const uploadImage = (file: File) => {
-    const tempId = crypto.randomUUID();
+    const temporaryId = crypto.randomUUID();
     const previewUrl = URL.createObjectURL(file);
 
-    setImages((prev) => [
-      ...prev,
+    setImages((previous) => [
+      ...previous,
       {
-        tempId,
+        temporaryId,
         imageUrl: "",
         caption: "",
-        sortOrder: prev.length,
+        sortOrder: previous.length,
         previewUrl,
         isUploading: true,
       },
@@ -123,40 +127,36 @@ export function JourneyCreatePostModal({
 
     journeysUploadJourneyPostImage(journeyId, { file })
       .then((result) => {
-        setImages((prev) =>
-          prev.map((img) =>
-            img.tempId === tempId
-              ? {
-                  ...img,
-                  imageUrl: result.imageUrl,
-                  isUploading: false,
-                }
-              : img,
+        setImages((previous) =>
+          previous.map((image) =>
+            image.temporaryId === temporaryId
+              ? { ...image, imageUrl: result.imageUrl, isUploading: false }
+              : image,
           ),
         );
       })
-      .catch((err) => {
-        setImages((prev) => prev.filter((img) => img.tempId !== tempId));
+      .catch((error) => {
+        setImages((previous) =>
+          previous.filter((image) => image.temporaryId !== temporaryId),
+        );
         URL.revokeObjectURL(previewUrl);
-        handleUploadError(err, () => uploadImage(file));
+        handleUploadError(error, () => uploadImage(file));
       });
   };
 
   const handleDrop = (files: Array<File>) => {
     const remaining = maxImages - images.length;
-    const toUpload = files.slice(0, remaining);
-
-    for (const file of toUpload) {
+    for (const file of files.slice(0, remaining)) {
       uploadImage(file);
     }
   };
 
-  const handleRemoveImage = (tempId: string) => {
-    const image = images.find((img) => img.tempId === tempId);
-    setImages((prev) =>
-      prev
-        .filter((img) => img.tempId !== tempId)
-        .map((img, index) => ({ ...img, sortOrder: index })),
+  const handleRemoveImage = (temporaryId: string) => {
+    const image = images.find((item) => item.temporaryId === temporaryId);
+    setImages((previous) =>
+      previous
+        .filter((item) => item.temporaryId !== temporaryId)
+        .map((item, index) => ({ ...item, sortOrder: index })),
     );
     if (image) {
       URL.revokeObjectURL(image.previewUrl);
@@ -169,29 +169,35 @@ export function JourneyCreatePostModal({
     }
   };
 
-  const handleCaptionChange = (tempId: string, caption: string) => {
-    setImages((prev) =>
-      prev.map((img) => (img.tempId === tempId ? { ...img, caption } : img)),
+  const handleCaptionChange = (temporaryId: string, caption: string) => {
+    setImages((previous) =>
+      previous.map((image) =>
+        image.temporaryId === temporaryId ? { ...image, caption } : image,
+      ),
     );
   };
 
+  const hasText = content.replace(/<[^>]*>/g, "").trim().length > 0;
+  const hasImages = images.some(
+    (image) => image.imageUrl && !image.isUploading,
+  );
+  const isUploading = images.some((image) => image.isUploading);
+  const isSubmitDisabled = (!hasText && !hasImages) || isPending || isUploading;
+
   const handleSubmit = () => {
     const uploadedImages = images
-      .filter((img) => img.imageUrl && !img.isUploading)
-      .map((img) => ({
-        imageUrl: img.imageUrl,
-        caption: img.caption || null,
-        sortOrder: img.sortOrder,
+      .filter((image) => image.imageUrl && !image.isUploading)
+      .map((image) => ({
+        imageUrl: image.imageUrl,
+        caption: image.caption || null,
+        sortOrder: image.sortOrder,
       }));
 
-    const textContent = content.replace(/<[^>]*>/g, "").trim() ? content : null;
-
     createPost(
-      { textContent, images: uploadedImages },
+      { textContent: hasText ? content : null, images: uploadedImages },
       {
         onSuccess: () => {
-          images.forEach((img) => URL.revokeObjectURL(img.previewUrl));
-          resetForm();
+          images.forEach((image) => URL.revokeObjectURL(image.previewUrl));
           onClose();
         },
         onError: () => {
@@ -203,173 +209,127 @@ export function JourneyCreatePostModal({
     );
   };
 
-  const hasText = content.replace(/<[^>]*>/g, "").trim().length > 0;
-  const hasImages = images.some((img) => img.imageUrl && !img.isUploading);
-  const isUploading = images.some((img) => img.isUploading);
-  const isSubmitDisabled = (!hasText && !hasImages) || isPending || isUploading;
-
   return (
-    <Modal
-      opened={opened}
-      onClose={handleClose}
-      title="New post"
-      size="lg"
-      closeOnClickOutside={!isPending}
-      closeOnEscape={!isPending}
-    >
-      <Stack gap="md">
-        <RichTextEditor
-          key={editorKey}
-          content={content}
-          onChange={setContent}
-        />
+    <Stack gap="md">
+      <RichTextEditor content={content} onChange={setContent} />
 
-        {images.length > 0 && (
-          <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
-            {images.map((image) => (
-              <Box key={image.tempId} style={{ position: "relative" }}>
-                <Image
-                  src={image.previewUrl}
-                  h={120}
-                  radius="sm"
-                  fit="cover"
-                  alt="Post image"
-                />
-                {image.isUploading && (
-                  <Box
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor: "rgba(0,0,0,0.4)",
-                      borderRadius: "var(--mantine-radius-sm)",
-                    }}
-                  >
-                    <Loader size="sm" color="white" />
-                  </Box>
-                )}
-                {!image.isUploading && (
-                  <ActionIcon
-                    size="xs"
-                    radius="xl"
-                    onClick={() => handleRemoveImage(image.tempId)}
-                    style={{ position: "absolute", top: 4, right: 4 }}
-                    aria-label="Remove image"
-                  >
-                    <X size={10} />
-                  </ActionIcon>
-                )}
-                <TextInput
-                  placeholder="Caption..."
-                  size="xs"
-                  mt={4}
-                  value={image.caption}
-                  onChange={(e) =>
-                    handleCaptionChange(image.tempId, e.currentTarget.value)
-                  }
-                  disabled={image.isUploading}
-                  maxLength={500}
-                />
-              </Box>
-            ))}
-          </SimpleGrid>
-        )}
+      {images.length > 0 && (
+        <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
+          {images.map((image) => (
+            <Box key={image.temporaryId} pos="relative">
+              <Image
+                src={image.previewUrl}
+                h={120}
+                radius="sm"
+                fit="cover"
+                alt={image.caption || "Post image"}
+              />
+              {image.isUploading && (
+                <Box
+                  pos="absolute"
+                  inset={0}
+                  display="flex"
+                  bdrs="sm"
+                  style={{
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: "rgba(0, 0, 0, 0.4)",
+                  }}
+                >
+                  <Loader size="sm" color="white" />
+                </Box>
+              )}
+              {!image.isUploading && (
+                <ActionIcon
+                  size="sm"
+                  radius="xl"
+                  onClick={() => handleRemoveImage(image.temporaryId)}
+                  pos="absolute"
+                  top={4}
+                  right={4}
+                  aria-label="Remove image"
+                >
+                  <X size={12} />
+                </ActionIcon>
+              )}
+              <TextInput
+                placeholder="Caption..."
+                aria-label="Image caption"
+                size="xs"
+                mt={4}
+                value={image.caption}
+                onChange={(event) =>
+                  handleCaptionChange(
+                    image.temporaryId,
+                    event.currentTarget.value,
+                  )
+                }
+                disabled={image.isUploading}
+                maxLength={500}
+              />
+            </Box>
+          ))}
+        </SimpleGrid>
+      )}
 
-        {canAddMoreImages && (
-          <Dropzone
-            onDrop={handleDrop}
-            onReject={() =>
-              notifications.error({
-                message: "Invalid file. Max 10MB, images only.",
-              })
-            }
-            maxSize={10 * 1024 * 1024}
-            accept={IMAGE_MIME_TYPE}
-            disabled={isPending}
+      {canAddMoreImages && (
+        <Dropzone
+          openRef={openFilePickerRef}
+          onDrop={handleDrop}
+          onReject={() =>
+            notifications.error({
+              message: "Invalid file. Max 10MB, images only.",
+            })
+          }
+          maxSize={10 * 1024 * 1024}
+          accept={IMAGE_MIME_TYPE}
+          disabled={isPending}
+        >
+          <Group
+            justify="center"
+            gap="sm"
+            py="sm"
+            style={{ pointerEvents: "none" }}
           >
-            <Group
-              justify="center"
-              gap="sm"
-              py="sm"
-              style={{ pointerEvents: "none" }}
-            >
-              <Box component="span" darkHidden>
-                <Dropzone.Accept>
-                  <Upload
-                    size={24}
-                    style={{ color: "var(--mantine-color-blue-6)" }}
-                  />
-                </Dropzone.Accept>
-                <Dropzone.Reject>
-                  <X
-                    size={24}
-                    style={{ color: "var(--mantine-color-red-6)" }}
-                  />
-                </Dropzone.Reject>
-                <Dropzone.Idle>
-                  <ImageIcon
-                    size={24}
-                    style={{ color: "var(--mantine-color-dimmed)" }}
-                  />
-                </Dropzone.Idle>
-              </Box>
-              <Box component="span" lightHidden>
-                <Dropzone.Accept>
-                  <Upload
-                    size={24}
-                    style={{ color: "var(--mantine-color-blue-4)" }}
-                  />
-                </Dropzone.Accept>
-                <Dropzone.Reject>
-                  <X
-                    size={24}
-                    style={{ color: "var(--mantine-color-red-4)" }}
-                  />
-                </Dropzone.Reject>
-                <Dropzone.Idle>
-                  <ImageIcon
-                    size={24}
-                    style={{ color: "var(--mantine-color-dimmed)" }}
-                  />
-                </Dropzone.Idle>
-              </Box>
-              <Text size="sm" c="dimmed">
-                Add photos
-              </Text>
-            </Group>
-          </Dropzone>
-        )}
-
-        <Group justify="space-between" align="center">
-          <Group gap="xs">
-            <Badge variant="light" size="sm">
-              {uploadedCount} / {maxImages} images
-            </Badge>
-            <Badge variant="outline" size="sm" color="gray">
-              {tierLabel}
-            </Badge>
+            <Dropzone.Accept>
+              <Upload size={24} color="var(--mantine-primary-color-filled)" />
+            </Dropzone.Accept>
+            <Dropzone.Reject>
+              <X size={24} color="var(--mantine-color-red-filled)" />
+            </Dropzone.Reject>
+            <Dropzone.Idle>
+              <ImageIcon size={24} color="var(--mantine-color-dimmed)" />
+            </Dropzone.Idle>
+            <Text size="sm" c="dimmed">
+              Drop photos here or click to choose
+            </Text>
           </Group>
+        </Dropzone>
+      )}
 
-          <Group gap="sm">
-            <Button
-              variant="default"
-              onClick={handleClose}
-              disabled={isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleSubmit}
-              disabled={isSubmitDisabled}
-              loading={isPending}
-            >
-              Publish
-            </Button>
-          </Group>
+      <Group justify="space-between" align="center" gap="sm">
+        <Group gap="xs">
+          <Badge variant="light" size="sm">
+            {uploadedCount} / {maxImages} images
+          </Badge>
+          <Badge variant="outline" size="sm" color="gray">
+            {tierLabel}
+          </Badge>
         </Group>
-      </Stack>
-    </Modal>
+
+        <Group gap="sm">
+          <Button variant="default" onClick={handleCancel} disabled={isPending}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleSubmit}
+            disabled={isSubmitDisabled}
+            loading={isPending}
+          >
+            Publish
+          </Button>
+        </Group>
+      </Group>
+    </Stack>
   );
 }

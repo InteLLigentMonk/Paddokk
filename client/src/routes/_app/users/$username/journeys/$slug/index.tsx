@@ -15,7 +15,7 @@ import { AlertCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useJourneyPostsInfinite } from "@/hooks/use-journey-detail";
 import { JourneyDetailHeader } from "@/components/journeys/journey-detail-header";
-import { JourneyCreatePostBar } from "@/components/journeys/journey-create-post-bar";
+import { JourneyPostComposer } from "@/components/journeys/journey-post-composer";
 import { JourneyPostCard } from "@/components/journeys/journey-post-card";
 import { userJourneyBySlugQueryOptions } from "@/lib/api/users.queries";
 import { isNotFoundError } from "@/lib/api/error-resolver";
@@ -87,7 +87,7 @@ function JourneyDetailPage() {
 
         {!journeyError && journey && <JourneyDetailHeader journey={journey} />}
 
-        {journey?.isOwner && <JourneyCreatePostBar journey={journey} />}
+        {journey?.isOwner && <JourneyPostComposer journey={journey} />}
 
         {postsError && (
           <Alert icon={<AlertCircle size={16} />} title="Error" color="red">
