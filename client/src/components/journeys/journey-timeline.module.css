@@ -1,0 +1,77 @@
+/* Mobile first: the rail is a thin line with a dot per post, and the date moves
+   into the post's meta line. From sm up the rail widens to hold the date. */
+.row {
+  display: grid;
+  grid-template-columns: rem(12px) minmax(0, 1fr);
+  column-gap: var(--mantine-spacing-sm);
+}
+
+@media (min-width: $mantine-breakpoint-sm) {
+  .row {
+    grid-template-columns: rem(56px) minmax(0, 1fr);
+    column-gap: var(--mantine-spacing-lg);
+  }
+}
+
+.rail {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+.line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: rem(2px);
+  margin-left: rem(-1px);
+  background: light-dark(
+    var(--mantine-color-gray-3),
+    var(--mantine-color-dark-4)
+  );
+}
+
+.lineEnd {
+  bottom: auto;
+  height: rem(16px);
+}
+
+/* Sits on top of the line, so it needs the page colour behind it. */
+.date {
+  position: relative;
+  align-self: flex-start;
+  padding: rem(6px) 0 rem(10px);
+  background: var(--mantine-color-body);
+  text-align: center;
+  line-height: 1;
+}
+
+.dot {
+  position: relative;
+  align-self: flex-start;
+  width: rem(12px);
+  height: rem(12px);
+  margin-top: rem(9px);
+  border-radius: 50%;
+  border: rem(2px) solid var(--mantine-color-body);
+  background: light-dark(
+    var(--mantine-color-gray-5),
+    var(--mantine-color-dark-3)
+  );
+}
+
+.dotStart {
+  background: var(--mantine-primary-color-filled);
+}
+
+.content {
+  min-width: 0;
+  padding-bottom: var(--mantine-spacing-xl);
+}
+
+.monthHeading {
+  padding-top: rem(4px);
+  padding-bottom: var(--mantine-spacing-sm);
+  letter-spacing: 0.1em;
+}
