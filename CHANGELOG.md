@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.51.0](https://github.com/InteLLigentMonk/Paddokk/compare/v0.50.1...v0.51.0) (2026-12-19)
+
+
+### Features
+
+* **journey:** redesign the journey thread as a timeline ([#285](https://github.com/InteLLigentMonk/Paddokk/issues/285)) ([9381f62](https://github.com/InteLLigentMonk/Paddokk/commit/9381f62b8c629aedae6fbcaf82855d80e579b506))
+
 ## [0.50.1](https://github.com/InteLLigentMonk/Paddokk/compare/v0.50.0...v0.50.1) (2026-12-19)
 
 
