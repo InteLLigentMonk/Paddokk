@@ -9,7 +9,7 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { ChevronDown, ChevronUp, MessageSquare } from "lucide-react";
-import { JourneyPostCommentsModal } from "./journey-post-comments-modal";
+import { JourneyPostComments } from "./journey-post-comments";
 import { PostImageModal } from "./journey-post-image-modal";
 import classes from "./journey-post-card.module.css";
 import type { JourneyTimelineEntry } from "./build-journey-timeline";
@@ -161,19 +161,26 @@ export function JourneyPostCard({
             size="compact-sm"
             ml={-8}
             leftSection={<MessageSquare size={14} />}
-            onClick={() => setCommentsOpen(true)}
+            aria-expanded={commentsOpen}
+            onClick={() => setCommentsOpen((open) => !open)}
           >
-            {commentCount > 0
-              ? `${commentCount} ${commentCount === 1 ? "comment" : "comments"}`
-              : "Comment"}
+            {commentsOpen
+              ? "Hide comments"
+              : commentCount > 0
+                ? `${commentCount} ${commentCount === 1 ? "comment" : "comments"}`
+                : "Comment"}
           </Button>
         </Group>
-      </Stack>
 
-      <JourneyPostCommentsModal
-        post={commentsOpen ? post : null}
-        onClose={() => setCommentsOpen(false)}
-      />
+        {commentsOpen && (
+          <Box className={classes.comments}>
+            <JourneyPostComments
+              postId={Number(post.id)}
+              isPostOwner={post.isOwner}
+            />
+          </Box>
+        )}
+      </Stack>
 
       {lightboxIndex !== null && (
         <PostImageModal

@@ -3,16 +3,20 @@ import {
   ActionIcon,
   Box,
   Button,
-  Divider,
   Group,
   Menu,
-  Paper,
-  ScrollArea,
   Stack,
   Text,
   Textarea,
 } from "@mantine/core";
-import { Flag, MoreVertical, Reply, Send, Trash2 } from "lucide-react";
+import {
+  CornerDownRight,
+  Flag,
+  MoreVertical,
+  Reply,
+  Send,
+  Trash2,
+} from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import type { PostCommentDto } from "@/generated/api/schemas";
 import {
@@ -28,72 +32,77 @@ import { OwnerLink } from "@/components/common/owner-link";
 const MAX_COMMENT_LENGTH = 500;
 
 function formatRelativeDate(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const minutes = Math.floor(diff / 60_000);
-  if (minutes < 1) return "Just nu";
-  if (minutes < 60) return `${minutes} min sedan`;
+  const difference = Date.now() - new Date(iso).getTime();
+  const minutes = Math.floor(difference / 60_000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} tim sedan`;
+  if (hours < 24) return `${hours} h ago`;
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} dagar sedan`;
-  return new Date(iso).toLocaleDateString("sv-SE", {
+  if (days < 7) return `${days} d ago`;
+  return new Date(iso).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
   });
 }
 
-interface InlineTextareaProps {
+interface CommentInputProps {
+  label: string;
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
   isPending: boolean;
-  placeholder?: string;
 }
 
-function InlineTextarea({
+function CommentInput({
+  label,
   value,
   onChange,
   onSubmit,
   isPending,
-  placeholder,
-}: InlineTextareaProps) {
-  const atMax = value.length >= MAX_COMMENT_LENGTH;
+}: CommentInputProps) {
+  const nearLimit = value.length >= MAX_COMMENT_LENGTH - 50;
 
   return (
     <Stack gap={2}>
-      <Box style={{ position: "relative" }}>
-        <Textarea
-          placeholder={placeholder ?? "Skriv..."}
-          value={value}
-          onChange={(e) => onChange(e.currentTarget.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-              e.preventDefault();
-              onSubmit();
-            }
-          }}
-          autosize
-          minRows={1}
-          maxRows={6}
-          maxLength={MAX_COMMENT_LENGTH}
-          disabled={isPending}
-          styles={{ input: { paddingRight: "2.5rem" } }}
-        />
-        <ActionIcon
-          style={{ position: "absolute", bottom: 6, right: 6 }}
-          size="sm"
-          variant="subtle"
-          onClick={onSubmit}
-          disabled={!value.trim() || isPending}
-          loading={isPending}
-          aria-label="Skicka"
+      <Textarea
+        aria-label={label}
+        placeholder={`${label}...`}
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            onSubmit();
+          }
+        }}
+        autosize
+        minRows={1}
+        maxRows={6}
+        maxLength={MAX_COMMENT_LENGTH}
+        disabled={isPending}
+        rightSectionPointerEvents="all"
+        rightSection={
+          <ActionIcon
+            variant="subtle"
+            onClick={onSubmit}
+            disabled={!value.trim() || isPending}
+            loading={isPending}
+            aria-label="Send"
+          >
+            <Send size={16} />
+          </ActionIcon>
+        }
+      />
+      {nearLimit && (
+        <Text
+          size="xs"
+          c={value.length >= MAX_COMMENT_LENGTH ? "red" : "dimmed"}
+          ta="right"
         >
-          <Send size={14} />
-        </ActionIcon>
-      </Box>
-      <Text size="xs" c={atMax ? "red" : "dimmed"} ta="right">
-        {value.length}/{MAX_COMMENT_LENGTH}
-      </Text>
+          {value.length}/{MAX_COMMENT_LENGTH}
+        </Text>
+      )}
     </Stack>
   );
 }
@@ -111,6 +120,7 @@ function CommentItem({ comment, postId, isPostOwner }: CommentItemProps) {
     useDeleteComment(postId);
   const { mutate: reply, isPending: isReplying } = useReplyToComment(postId);
   const { mutate: reportComment, isPending: isReporting } = useReportComment();
+  const { reply: ownerReply } = comment;
 
   const handleReply = () => {
     const trimmed = replyText.trim();
@@ -127,50 +137,99 @@ function CommentItem({ comment, postId, isPostOwner }: CommentItemProps) {
   };
 
   return (
-    <Paper
-      p="sm"
-      bg="light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-7))"
-      withBorder
-      radius="md"
-    >
+    <Box component="li">
       <Group align="flex-start" gap="xs" wrap="nowrap">
-        <Stack gap={2} flex={1} miw={0}>
-          <Group gap="xs" wrap="nowrap" align="center">
-            <OwnerLink
-              target={{ kind: "user", username: comment.userUsername }}
-              avatarUrl={comment.userAvatarUrl}
-              primaryText={comment.userDisplayName}
-              secondaryText={formatRelativeDate(comment.createdAt)}
-              avatarSize="sm"
-              avatarRadius="xl"
-              primaryTextSize="xs"
-            />
-            {comment.isEdited && (
-              <Text size="xs" c="dimmed" fs="italic">
-                (edited)
-              </Text>
+        <Stack gap={4} flex={1} miw={0}>
+          <OwnerLink
+            target={{ kind: "user", username: comment.userUsername }}
+            avatarUrl={comment.userAvatarUrl}
+            primaryText={comment.userDisplayName}
+            secondaryText={
+              comment.isEdited
+                ? `${formatRelativeDate(comment.createdAt)} · edited`
+                : formatRelativeDate(comment.createdAt)
+            }
+            avatarSize="sm"
+            avatarRadius="xl"
+            primaryTextSize="sm"
+          />
+          <Box pl={38}>
+            <ExpandableText text={comment.content} maxLines={4} />
+
+            {/* The post owner's single reply: one flat line, never a nested thread. */}
+            {ownerReply && (
+              <Group
+                role="group"
+                aria-label={`Reply from ${ownerReply.userDisplayName}`}
+                gap="xs"
+                wrap="nowrap"
+                align="flex-start"
+                mt="xs"
+              >
+                <Box c="var(--mantine-primary-color-filled)" pt={3} aria-hidden>
+                  <CornerDownRight size={16} />
+                </Box>
+                <Stack gap={0} flex={1} miw={0}>
+                  <Text size="sm">
+                    <Text span fw={600} c="var(--mantine-primary-color-filled)">
+                      {ownerReply.userDisplayName}
+                    </Text>{" "}
+                    <Text span c="dimmed" size="xs">
+                      · {formatRelativeDate(ownerReply.createdAt)}
+                    </Text>
+                  </Text>
+                  <Text size="sm" style={{ wordBreak: "break-word" }}>
+                    {ownerReply.content}
+                  </Text>
+                </Stack>
+                {ownerReply.isOwner && (
+                  <ActionIcon
+                    variant="subtle"
+                    color="gray"
+                    size="sm"
+                    aria-label="Delete reply"
+                    onClick={() => deleteComment(Number(ownerReply.id))}
+                    loading={isDeleting}
+                  >
+                    <Trash2 size={14} />
+                  </ActionIcon>
+                )}
+              </Group>
             )}
-          </Group>
-          <ExpandableText text={comment.content} maxLines={2} />
-          {isPostOwner && !comment.reply && !showReplyInput && (
-            <Button
-              variant="subtle"
-              size="compact-xs"
-              color="gray"
-              leftSection={<Reply size={12} />}
-              onClick={() => setShowReplyInput((v) => !v)}
-              mt={2}
-              w="fit-content"
-            >
-              Reply
-            </Button>
-          )}
+
+            {isPostOwner && !ownerReply && !showReplyInput && (
+              <Button
+                variant="subtle"
+                color="gray"
+                size="compact-xs"
+                ml={-6}
+                mt={2}
+                leftSection={<Reply size={12} />}
+                onClick={() => setShowReplyInput(true)}
+              >
+                Reply
+              </Button>
+            )}
+
+            {showReplyInput && !ownerReply && (
+              <Box mt="xs">
+                <CommentInput
+                  label="Write a reply"
+                  value={replyText}
+                  onChange={setReplyText}
+                  onSubmit={handleReply}
+                  isPending={isReplying}
+                />
+              </Box>
+            )}
+          </Box>
         </Stack>
+
         {comment.isOwner ? (
           <ActionIcon
             variant="subtle"
+            color="gray"
             size="sm"
-            color="red"
             aria-label="Delete comment"
             onClick={() => deleteComment(Number(comment.id))}
             loading={isDeleting}
@@ -207,82 +266,23 @@ function CommentItem({ comment, postId, isPostOwner }: CommentItemProps) {
           </Menu>
         )}
       </Group>
-
-      {comment.reply && (
-        <Group
-          bg="light-dark(var(--mantine-color-white), var(--mantine-color-dark-8))"
-          p="sm"
-          bdrs="md"
-          w="fit-content"
-          align="flex-start"
-          gap="xs"
-          wrap="nowrap"
-          justify="flex-end"
-          mt="xs"
-          styles={{ root: { marginLeft: "auto" } }}
-        >
-          <Stack gap={2} miw={0} maw="90%" style={{ alignItems: "flex-end" }}>
-            <Group gap="xs" wrap="nowrap" align="center">
-              {comment.reply.isOwner && (
-                <ActionIcon
-                  variant="subtle"
-                  size="sm"
-                  color="red"
-                  aria-label="Delete reply"
-                  onClick={() => deleteComment(Number(comment.reply!.id))}
-                  loading={isDeleting}
-                >
-                  <Trash2 size={14} />
-                </ActionIcon>
-              )}
-              <OwnerLink
-                target={{ kind: "user", username: comment.reply.userUsername }}
-                avatarUrl={comment.reply.userAvatarUrl}
-                primaryText={comment.reply.userDisplayName}
-                secondaryText={formatRelativeDate(comment.reply.createdAt)}
-                avatarSize="sm"
-                avatarRadius="xl"
-                primaryTextSize="xs"
-                reverse
-              />
-            </Group>
-            <Text size="sm" ta="right">
-              {comment.reply.content}
-            </Text>
-          </Stack>
-        </Group>
-      )}
-
-      {showReplyInput && !comment.reply && (
-        <Box mt="xs">
-          <InlineTextarea
-            value={replyText}
-            onChange={setReplyText}
-            onSubmit={handleReply}
-            isPending={isReplying}
-            placeholder="Skriv ett svar..."
-          />
-        </Box>
-      )}
-    </Paper>
+    </Box>
   );
 }
 
 interface JourneyPostCommentsProps {
   postId: number;
   isPostOwner?: boolean;
-  maxHeight?: number | string;
-  stretch?: boolean;
 }
 
+// Comments shown in place under a post. Loads them when it mounts, so the post
+// card only renders it once the reader opens the comments.
 export function JourneyPostComments({
   postId,
   isPostOwner = false,
-  maxHeight = 360,
-  stretch = false,
 }: JourneyPostCommentsProps) {
   const [text, setText] = useState("");
-  const { data } = useQuery(postCommentsQueryOptions(postId));
+  const { data, isLoading } = useQuery(postCommentsQueryOptions(postId));
   const { mutate: createComment, isPending } = useCreateComment(postId);
 
   const comments = data?.items ?? [];
@@ -293,58 +293,38 @@ export function JourneyPostComments({
     createComment(trimmed, { onSuccess: () => setText("") });
   };
 
-  const commentList =
-    comments.length === 0 ? (
-      <Text size="sm" c="dimmed" ta="center" py="md">
-        Inga kommentarer än — bli den första!
-      </Text>
-    ) : (
-      <Stack gap="sm" pr="xs">
-        {comments.map((comment) => (
-          <CommentItem
-            key={String(comment.id)}
-            comment={comment}
-            postId={postId}
-            isPostOwner={isPostOwner}
-          />
-        ))}
-      </Stack>
-    );
-
-  const input = (
-    <InlineTextarea
-      value={text}
-      onChange={setText}
-      onSubmit={handleSubmit}
-      isPending={isPending}
-      placeholder="Skriv en kommentar..."
-    />
-  );
-
-  if (stretch) {
-    return (
-      <Stack flex={1} mih={0} gap={0}>
-        <ScrollArea
-          flex={1}
-          mih={0}
-          offsetScrollbars
-          styles={{ viewport: { height: "100%" } }}
-        >
-          {commentList}
-        </ScrollArea>
-        <Divider my="sm" />
-        {input}
-      </Stack>
-    );
-  }
-
   return (
-    <Stack gap="sm" h="100%">
-      <ScrollArea mah={maxHeight} offsetScrollbars>
-        {commentList}
-      </ScrollArea>
-      <Divider />
-      {input}
+    <Stack gap="md" aria-busy={isLoading}>
+      {!isLoading && comments.length === 0 && (
+        <Text size="sm" c="dimmed">
+          No comments yet. Be the first!
+        </Text>
+      )}
+      {comments.length > 0 && (
+        <Stack
+          component="ul"
+          gap="md"
+          p={0}
+          m={0}
+          style={{ listStyle: "none" }}
+        >
+          {comments.map((comment) => (
+            <CommentItem
+              key={String(comment.id)}
+              comment={comment}
+              postId={postId}
+              isPostOwner={isPostOwner}
+            />
+          ))}
+        </Stack>
+      )}
+      <CommentInput
+        label="Write a comment"
+        value={text}
+        onChange={setText}
+        onSubmit={handleSubmit}
+        isPending={isPending}
+      />
     </Stack>
   );
 }

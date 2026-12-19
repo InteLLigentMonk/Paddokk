@@ -21,3 +21,13 @@ if (!("fonts" in document)) {
     value: new EventTarget(),
   });
 }
+
+// jsdom has no ResizeObserver; components that measure overflow
+// (ExpandableText, ScrollArea) only need it to exist.
+if (!("ResizeObserver" in globalThis)) {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
