@@ -13,7 +13,7 @@ import { isApiError } from "@/lib/api/api-error";
 
 interface ErrorPageProps {
   /** The caught error. Used to build a helpful support mail body. */
-  error?: Error;
+  error?: unknown;
   /**
    * Retrigger the current route. Defaults to a full page reload when the
    * caller does not supply a router-aware handler.
