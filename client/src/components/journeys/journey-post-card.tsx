@@ -186,6 +186,7 @@ export function JourneyPostCard({
         <PostImageModal
           images={images}
           initialIndex={lightboxIndex}
+          title={`${entry.dayOfMonth} ${entry.monthShort} · Day ${entry.dayNumber}`}
           onClose={() => setLightboxIndex(null)}
         />
       )}

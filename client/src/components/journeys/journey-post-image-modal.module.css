@@ -1,0 +1,68 @@
+/* Photos read best on near-black in both colour schemes. */
+.content {
+  display: flex;
+  flex-direction: column;
+  background: var(--mantine-color-black);
+  color: var(--mantine-color-white);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.bar {
+  flex-shrink: 0;
+}
+
+.dimmed {
+  color: var(--mantine-color-gray-5);
+}
+
+.close {
+  margin-left: auto;
+  color: var(--mantine-color-white);
+}
+
+.stage {
+  flex: 1;
+  min-height: 0;
+}
+
+.carousel {
+  height: 100%;
+}
+
+.slide {
+  height: 100%;
+  padding: 0 var(--mantine-spacing-md);
+}
+
+.control {
+  width: rem(44px);
+  height: rem(44px);
+  border: 0;
+  background: rgba(255, 255, 255, 0.15);
+  color: var(--mantine-color-white);
+}
+
+.thumbnail {
+  width: rem(56px);
+  height: rem(44px);
+  overflow: hidden;
+  border: rem(2px) solid transparent;
+  border-radius: var(--mantine-radius-sm);
+  opacity: 0.6;
+}
+
+.thumbnail[data-active] {
+  border-color: var(--mantine-primary-color-filled);
+  opacity: 1;
+}
+
+.thumbnail:focus-visible {
+  outline: rem(2px) solid var(--mantine-color-white);
+  outline-offset: rem(2px);
+}
