@@ -6,6 +6,7 @@ import {
   FileText,
   LayoutDashboard,
   Library,
+  Store,
   MapPinHouse,
   MapPinned,
   ShoppingBag,
@@ -85,6 +86,13 @@ export const navigationConfig: NavConfig = {
       label: "Marketplace",
       href: "/marketplace",
       icon: ShoppingBag,
+      group: "discover",
+    },
+    {
+      id: "stores",
+      label: "Stores",
+      href: "/stores",
+      icon: Store,
       group: "discover",
     },
     {
