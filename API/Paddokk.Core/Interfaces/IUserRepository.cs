@@ -19,6 +19,11 @@ public interface IUserRepository
 
     Task<UserProfileProjection?> GetProfileByUsernameAsync(string username, string? actorUserId, CancellationToken cancellationToken);
 
+    // Trigram fuzzy match on Username + DisplayName. Exact (case-insensitive) username matches
+    // come first, then by similarity. Soft-deleted users are excluded.
+    Task<(IReadOnlyList<UserProfileProjection> Items, int TotalCount)> SearchUsersAsync(
+        string term, string? actorUserId, int page, int pageSize, CancellationToken cancellationToken);
+
     Task<bool> UsernameExistsAsync(string username, CancellationToken cancellationToken);
 
     Task<bool> UsernameIsReservedAsync(string username, CancellationToken cancellationToken);
