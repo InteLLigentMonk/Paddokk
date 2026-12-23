@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.53.0](https://github.com/InteLLigentMonk/Paddokk/compare/v0.52.0...v0.53.0) (2026-12-23)
+
+
+### Features
+
+* **ux:** add shared ComingSoon component for placeholder routes ([#306](https://github.com/InteLLigentMonk/Paddokk/issues/306)) ([38dccb2](https://github.com/InteLLigentMonk/Paddokk/commit/38dccb2e843c7aee02bb68064230a1eff96accad))
+
 ## [0.52.0](https://github.com/InteLLigentMonk/Paddokk/compare/v0.51.0...v0.52.0) (2026-12-23)
 
 
