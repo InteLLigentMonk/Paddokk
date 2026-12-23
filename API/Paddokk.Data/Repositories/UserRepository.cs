@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Paddokk.Core.Common.Pagination;
 using Paddokk.Core.Interfaces;
 using Paddokk.Core.Models.DTOs.User;
 using Paddokk.Core.Models.Entities;
@@ -7,6 +8,8 @@ namespace Paddokk.Data.Repositories;
 
 public class UserRepository(PaddokkDbContext db) : IUserRepository
 {
+    private const double SearchSimilarityThreshold = 0.5;
+
     private readonly PaddokkDbContext _db = db;
 
     public Task<UserProfileProjection?> GetProfileByIdAsync(string userId, string? actorUserId, CancellationToken cancellationToken) =>
@@ -55,6 +58,42 @@ public class UserRepository(PaddokkDbContext db) : IUserRepository
             .Include(u => u.Cars)
             .Include(u => u.Journeys)
             .FirstOrDefaultAsync(u => u.Username == username, cancellationToken);
+    }
+
+    public async Task<(IReadOnlyList<UserProfileProjection> Items, int TotalCount)> SearchUsersAsync(
+        string term, string? actorUserId, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var (p, s) = PaginationDefaults.Normalize(page, pageSize);
+        var lowerTerm = term.ToLower();
+
+        var matches = _db.Users
+            .AsNoTracking()
+            .Where(u => !u.IsDeleted &&
+                (u.Username.ToLower() == lowerTerm ||
+                 EF.Functions.TrigramsWordSimilarity(term, u.Username) >= SearchSimilarityThreshold ||
+                 EF.Functions.TrigramsWordSimilarity(term, u.DisplayName) >= SearchSimilarityThreshold));
+
+        var total = await matches.CountAsync(cancellationToken);
+
+        // Exact username first, then closest trigram match (smaller distance = better), stable by Id.
+        var items = await matches
+            .OrderBy(u => u.Username.ToLower() == lowerTerm ? 0 : 1)
+            .ThenBy(u => Math.Min(
+                EF.Functions.TrigramsWordSimilarityDistance(term, u.Username),
+                EF.Functions.TrigramsWordSimilarityDistance(term, u.DisplayName)))
+            .ThenBy(u => u.Id)
+            .Skip((p - 1) * s)
+            .Take(s)
+            .Select(u => new UserProfileProjection(
+                u,
+                u.Cars.Count,
+                u.Journeys.Count,
+                u.Followers.Count(f => f.IsActive),
+                u.Following.Count(f => f.IsActive),
+                actorUserId != null && u.Followers.Any(f => f.FollowerId == actorUserId && f.IsActive)))
+            .ToListAsync(cancellationToken);
+
+        return (items, total);
     }
 
     public async Task<bool> UsernameExistsAsync(string username, CancellationToken cancellationToken)
