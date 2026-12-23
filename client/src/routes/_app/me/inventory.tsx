@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Container, Stack, Text, Title } from "@mantine/core";
+import { ComingSoon } from "@/components/shared/coming-soon";
 
 export const Route = createFileRoute("/_app/me/inventory")({
   staticData: { breadcrumb: "Inventory" },
@@ -8,13 +8,9 @@ export const Route = createFileRoute("/_app/me/inventory")({
 
 function InventoryPage() {
   return (
-    <Container size="lg" py="xl">
-      <Stack gap="md">
-        <Title order={2}>Inventory List</Title>
-        <Text c="dimmed">
-          Track parts and components for your builds — coming soon
-        </Text>
-      </Stack>
-    </Container>
+    <ComingSoon
+      heading="Inventory List"
+      description="Track parts and components for your builds. Coming soon."
+    />
   );
 }

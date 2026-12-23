@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Container, Stack, Text, Title } from "@mantine/core";
+import { ComingSoon } from "@/components/shared/coming-soon";
 
 export const Route = createFileRoute("/_app/community")({
   component: CommunityPage,
@@ -7,11 +7,9 @@ export const Route = createFileRoute("/_app/community")({
 
 function CommunityPage() {
   return (
-    <Container size="lg" py="xl">
-      <Stack gap="md">
-        <Title order={1}>Community</Title>
-        <Text c="dimmed">Connect with other car enthusiasts</Text>
-      </Stack>
-    </Container>
+    <ComingSoon
+      heading="Community"
+      description="Connect with other car enthusiasts. Coming soon."
+    />
   );
 }
