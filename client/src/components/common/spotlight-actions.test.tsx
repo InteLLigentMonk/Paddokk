@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MantineProvider } from "@mantine/core";
-import { SpotlightResultsTable } from "./spotlight-actions";
+import { Spotlight, spotlight } from "@mantine/spotlight";
+import { act } from "react";
+import { SpotlightResultsList } from "./spotlight-actions";
 import type { JourneyDto, UserCarDto, UserDto } from "@/generated/api/schemas";
 
 function car(overrides: Partial<UserCarDto> = {}): UserCarDto {
@@ -40,7 +42,15 @@ function user(overrides: Partial<UserDto> = {}): UserDto {
   } as UserDto;
 }
 
-function renderTable(
+function categoryTitles(): Array<string> {
+  return Array.from(
+    document.querySelectorAll<HTMLElement>(".mantine-Spotlight-actionsGroup"),
+  ).map((group) =>
+    group.style.getPropertyValue("--spotlight-label").replace(/'/g, ""),
+  );
+}
+
+function renderList(
   results: Partial<{
     cars: Array<UserCarDto>;
     journeys: Array<JourneyDto>;
@@ -50,60 +60,60 @@ function renderTable(
 ) {
   render(
     <MantineProvider>
-      <SpotlightResultsTable
-        results={{ cars: [], journeys: [], users: [], ...results }}
-        onNavigate={onNavigate}
-      />
+      <Spotlight.Root
+        query=""
+        onQueryChange={() => {}}
+        transitionProps={{ duration: 0 }}
+      >
+        <Spotlight.ActionsList>
+          <SpotlightResultsList
+            results={{ cars: [], journeys: [], users: [], ...results }}
+            onNavigate={onNavigate}
+          />
+        </Spotlight.ActionsList>
+      </Spotlight.Root>
     </MantineProvider>,
   );
+  act(() => spotlight.open());
   return onNavigate;
 }
 
-describe("SpotlightResultsTable", () => {
+describe("SpotlightResultsList", () => {
   it("renders nothing when every result list is empty", () => {
-    renderTable({});
-    expect(screen.queryByRole("table")).toBeNull();
+    renderList({});
+    expect(screen.queryByTestId("spotlight-category")).toBeNull();
   });
 
   it("shows categories ordered Journeys, Cars, Users and omits empty ones", () => {
-    renderTable({ cars: [car()], users: [user()] });
-    const headings = screen.getAllByTestId("spotlight-category");
-    expect(headings.map((heading) => heading.textContent)).toEqual([
-      "Cars",
-      "Users",
-    ]);
+    renderList({ cars: [car()], users: [user()] });
+    expect(categoryTitles()).toEqual(["Cars", "Users"]);
   });
 
   it("puts Journeys above Cars above Users", () => {
-    renderTable({ cars: [car()], journeys: [journey()], users: [user()] });
-    const headings = screen.getAllByTestId("spotlight-category");
-    expect(headings.map((heading) => heading.textContent)).toEqual([
-      "Journeys",
-      "Cars",
-      "Users",
-    ]);
+    renderList({ cars: [car()], journeys: [journey()], users: [user()] });
+    expect(categoryTitles()).toEqual(["Journeys", "Cars", "Users"]);
   });
 
   it("shows owner username under journey and car names", () => {
-    renderTable({ cars: [car()], journeys: [journey()] });
+    renderList({ cars: [car()], journeys: [journey()] });
     expect(screen.getAllByText("@alice")).toHaveLength(2);
     expect(screen.getByText("1990 BMW M3")).toBeTruthy();
   });
 
   it("shows follower and like counts", () => {
-    renderTable({ journeys: [journey()] });
+    renderList({ journeys: [journey()] });
     expect(screen.getByLabelText("2 followers")).toBeTruthy();
     expect(screen.getByLabelText("7 likes")).toBeTruthy();
   });
 
   it("shows only follower count for users", () => {
-    renderTable({ users: [user()] });
+    renderList({ users: [user()] });
     expect(screen.getByLabelText("3 followers")).toBeTruthy();
     expect(screen.queryByLabelText(/likes/)).toBeNull();
   });
 
   it("deep-links a car", () => {
-    const onNavigate = renderTable({ cars: [car()] });
+    const onNavigate = renderList({ cars: [car()] });
     fireEvent.click(screen.getByText("1990 BMW M3"));
     expect(onNavigate).toHaveBeenCalledWith({
       to: "/users/$username/cars/$slug",
@@ -112,7 +122,7 @@ describe("SpotlightResultsTable", () => {
   });
 
   it("deep-links a journey", () => {
-    const onNavigate = renderTable({ journeys: [journey()] });
+    const onNavigate = renderList({ journeys: [journey()] });
     fireEvent.click(screen.getByText("E30 restoration"));
     expect(onNavigate).toHaveBeenCalledWith({
       to: "/users/$username/journeys/$slug",
@@ -121,11 +131,19 @@ describe("SpotlightResultsTable", () => {
   });
 
   it("deep-links a user", () => {
-    const onNavigate = renderTable({ users: [user()] });
+    const onNavigate = renderList({ users: [user()] });
     fireEvent.click(screen.getByText("Bob Builder"));
     expect(onNavigate).toHaveBeenCalledWith({
       to: "/users/$username",
       params: { username: "bob" },
     });
+  });
+
+  it("limits each category to 8 results", () => {
+    const cars = Array.from({ length: 12 }, (_, index) =>
+      car({ id: index, slug: `car-${index}`, year: 2000 + index }),
+    );
+    renderList({ cars });
+    expect(screen.getAllByText("@alice")).toHaveLength(8);
   });
 });

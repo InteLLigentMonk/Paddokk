@@ -1,9 +1,9 @@
-import { ScrollArea, Text } from "@mantine/core";
+import { Loader } from "@mantine/core";
 import { Spotlight, spotlight } from "@mantine/spotlight";
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { SpotlightResultsTable } from "./spotlight-actions";
+import { SpotlightResultsList } from "./spotlight-actions";
 import type { SpotlightNavigation } from "./spotlight-actions";
 import {
   SPOTLIGHT_MINIMUM_TERM_LENGTH,
@@ -33,20 +33,17 @@ export function AppSpotlight() {
       <Spotlight.Search
         leftSection={<Search {...iconProps} />}
         placeholder="Search cars, journeys and users..."
+        rightSection={isFetching ? <Loader size="xs" /> : undefined}
       />
-      {(hasResults || showNothingFound) && (
-        <ScrollArea.Autosize mah={480} type="auto">
-          <SpotlightResultsTable
-            results={{ cars, journeys, users }}
-            onNavigate={handleNavigate}
-          />
-          {showNothingFound && (
-            <Text c="dimmed" ta="center" py="lg">
-              Nothing found...
-            </Text>
-          )}
-        </ScrollArea.Autosize>
-      )}
+      <Spotlight.ActionsList>
+        <SpotlightResultsList
+          results={{ cars, journeys, users }}
+          onNavigate={handleNavigate}
+        />
+        {showNothingFound && (
+          <Spotlight.Empty>Nothing found...</Spotlight.Empty>
+        )}
+      </Spotlight.ActionsList>
     </Spotlight.Root>
   );
 }

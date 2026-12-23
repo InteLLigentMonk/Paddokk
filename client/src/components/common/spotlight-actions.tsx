@@ -1,4 +1,5 @@
-import { Avatar, Group, Stack, Table, Text } from "@mantine/core";
+import { Avatar, Group, Stack, Text } from "@mantine/core";
+import { Spotlight } from "@mantine/spotlight";
 import { Car, Heart, Map as MapIcon, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { LinkProps } from "@tanstack/react-router";
@@ -76,112 +77,102 @@ function CategorySection({
   onNavigate: (navigation: SpotlightNavigation) => void;
 }) {
   return (
-    <Stack gap="xs">
-      <Text
-        data-testid="spotlight-category"
-        size="xs"
-        fw={600}
-        tt="uppercase"
-        c="dimmed"
-        px="sm"
-      >
-        {title}
-      </Text>
-      <Table
-        highlightOnHover
-        withRowBorders={false}
-        verticalSpacing="xs"
-        horizontalSpacing="sm"
-      >
-        <Table.Tbody>
-          {rows.map((row) => (
-            <Table.Tr
-              key={row.key}
-              style={{ cursor: "pointer" }}
-              onClick={() => onNavigate(row.navigation)}
+    <Spotlight.ActionsGroup label={title}>
+      {rows.map((row) => (
+        <Spotlight.Action
+          key={row.key}
+          closeSpotlightOnTrigger={false}
+          onClick={() => onNavigate(row.navigation)}
+        >
+          <Group wrap="nowrap" gap="md" w="100%">
+            <Avatar
+              src={row.imageUrl}
+              radius={row.isUser ? "xl" : "sm"}
+              size="md"
             >
-              <Table.Td w={1} style={{ whiteSpace: "nowrap" }}>
-                <Avatar
-                  src={row.imageUrl}
-                  radius={row.isUser ? "xl" : "sm"}
-                  size="md"
-                >
-                  {row.fallbackIcon}
-                </Avatar>
-              </Table.Td>
-              <Table.Td>
-                <Text size="sm" fw={500} lineClamp={1}>
-                  {row.name}
+              {row.fallbackIcon}
+            </Avatar>
+            <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
+              <Text size="sm" fw={500} lineClamp={1}>
+                {row.name}
+              </Text>
+              {row.ownerUsername && (
+                <Text size="xs" c="dimmed" lineClamp={1}>
+                  @{row.ownerUsername}
                 </Text>
-                {row.ownerUsername && (
-                  <Text size="xs" c="dimmed" lineClamp={1}>
-                    @{row.ownerUsername}
-                  </Text>
-                )}
-              </Table.Td>
-              <Table.Td w={1} style={{ whiteSpace: "nowrap" }}>
-                <Counts
-                  followerCount={row.followerCount}
-                  likeCount={row.likeCount}
-                />
-              </Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-    </Stack>
+              )}
+            </Stack>
+            <Counts
+              followerCount={row.followerCount}
+              likeCount={row.likeCount}
+            />
+          </Group>
+        </Spotlight.Action>
+      ))}
+    </Spotlight.ActionsGroup>
   );
 }
 
+export const SPOTLIGHT_MAXIMUM_RESULTS_PER_CATEGORY = 8;
+
 /**
- * Spotlight results as one borderless 3-column table per category
+ * Spotlight results as one Spotlight action group per category, max 8 rows each
  * (image | name + owner | counts). Order: Journeys, Cars, Users. Categories
  * without results are omitted.
  */
-export function SpotlightResultsTable({
+export function SpotlightResultsList({
   results,
   onNavigate,
 }: {
   results: SpotlightResults;
   onNavigate: (navigation: SpotlightNavigation) => void;
 }) {
-  const journeyRows: Array<ResultRow> = results.journeys.map((journey) => ({
-    key: `journey-${journey.id}`,
-    imageUrl: journey.primaryImageUrl ?? journey.carPrimaryImageUrl,
-    fallbackIcon: <MapIcon size={18} strokeWidth={1.5} />,
-    isUser: false,
-    name: journey.title,
-    ownerUsername: journey.ownerUsername,
-    followerCount: journey.subscriberCount,
-    likeCount: journey.likeCount,
-    navigation: {
-      to: "/users/$username/journeys/$slug",
-      params: { username: journey.ownerUsername, slug: journey.slug },
-    },
-  }));
-  const carRows: Array<ResultRow> = results.cars.map((car) => ({
-    key: `car-${car.id}`,
-    imageUrl: car.primaryImageUrl,
-    fallbackIcon: <Car size={18} strokeWidth={1.5} />,
-    isUser: false,
-    name: carLabel(car),
-    ownerUsername: car.ownerUsername,
-    followerCount: car.subscriberCount,
-    likeCount: car.likeCount,
-    navigation: {
-      to: "/users/$username/cars/$slug",
-      params: { username: car.ownerUsername, slug: car.slug },
-    },
-  }));
-  const userRows: Array<ResultRow> = results.users.map((user) => ({
-    key: `user-${user.id}`,
-    imageUrl: user.avatarUrl,
-    fallbackIcon: user.displayName.charAt(0).toUpperCase(),
-    isUser: true,
-    name: user.displayName,
-    followerCount: user.followerCount,
-    navigation: { to: "/users/$username", params: { username: user.username } },
-  }));
+  const journeyRows: Array<ResultRow> = results.journeys
+    .slice(0, SPOTLIGHT_MAXIMUM_RESULTS_PER_CATEGORY)
+    .map((journey) => ({
+      key: `journey-${journey.id}`,
+      imageUrl: journey.primaryImageUrl ?? journey.carPrimaryImageUrl,
+      fallbackIcon: <MapIcon size={18} strokeWidth={1.5} />,
+      isUser: false,
+      name: journey.title,
+      ownerUsername: journey.ownerUsername,
+      followerCount: journey.subscriberCount,
+      likeCount: journey.likeCount,
+      navigation: {
+        to: "/users/$username/journeys/$slug",
+        params: { username: journey.ownerUsername, slug: journey.slug },
+      },
+    }));
+  const carRows: Array<ResultRow> = results.cars
+    .slice(0, SPOTLIGHT_MAXIMUM_RESULTS_PER_CATEGORY)
+    .map((car) => ({
+      key: `car-${car.id}`,
+      imageUrl: car.primaryImageUrl,
+      fallbackIcon: <Car size={18} strokeWidth={1.5} />,
+      isUser: false,
+      name: carLabel(car),
+      ownerUsername: car.ownerUsername,
+      followerCount: car.subscriberCount,
+      likeCount: car.likeCount,
+      navigation: {
+        to: "/users/$username/cars/$slug",
+        params: { username: car.ownerUsername, slug: car.slug },
+      },
+    }));
+  const userRows: Array<ResultRow> = results.users
+    .slice(0, SPOTLIGHT_MAXIMUM_RESULTS_PER_CATEGORY)
+    .map((user) => ({
+      key: `user-${user.id}`,
+      imageUrl: user.avatarUrl,
+      fallbackIcon: user.displayName.charAt(0).toUpperCase(),
+      isUser: true,
+      name: user.displayName,
+      followerCount: user.followerCount,
+      navigation: {
+        to: "/users/$username",
+        params: { username: user.username },
+      },
+    }));
 
   const sections = [
     { title: "Journeys", rows: journeyRows },
@@ -192,7 +183,7 @@ export function SpotlightResultsTable({
   if (sections.length === 0) return null;
 
   return (
-    <Stack gap="md" p="sm">
+    <>
       {sections.map((section) => (
         <CategorySection
           key={section.title}
@@ -201,6 +192,6 @@ export function SpotlightResultsTable({
           onNavigate={onNavigate}
         />
       ))}
-    </Stack>
+    </>
   );
 }
