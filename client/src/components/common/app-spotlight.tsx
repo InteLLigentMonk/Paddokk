@@ -1,42 +1,29 @@
 import { Spotlight } from "@mantine/spotlight";
 import { Search } from "lucide-react";
 import { useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { buildSpotlightActions } from "./spotlight-actions";
+import { useSpotlightSearch } from "@/lib/api/search.queries";
 
 const iconProps = { size: 18, strokeWidth: 1.5 } as const;
 
 export function AppSpotlight() {
   const [query, setQuery] = useState("");
+  const navigate = useNavigate();
+  const { cars, journeys, users } = useSpotlightSearch(query);
 
-  // TODO: Replace with actual search results
-  const actions = [
-    {
-      id: "home",
-      label: "Home",
-      description: "Go to home page",
-      onClick: () => console.log("Navigate to home"),
-    },
-    {
-      id: "dashboard",
-      label: "Dashboard",
-      description: "Go to dashboard",
-      onClick: () => console.log("Navigate to dashboard"),
-    },
-    {
-      id: "settings",
-      label: "Settings",
-      description: "Open settings",
-      onClick: () => console.log("Navigate to settings"),
-    },
-  ];
+  const actions = buildSpotlightActions({ cars, journeys, users }, navigate);
 
   return (
     <Spotlight
       actions={actions}
+      // Results are already filtered server-side; skip Mantine's client-side filtering.
+      filter={(_query, spotlightActions) => spotlightActions}
       nothingFound="Nothing found..."
       highlightQuery
       searchProps={{
         leftSection: <Search {...iconProps} />,
-        placeholder: "Search...",
+        placeholder: "Search cars, journeys and users...",
       }}
       shortcut="mod+k"
       query={query}

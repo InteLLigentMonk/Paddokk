@@ -56,7 +56,11 @@ describe("useSpotlightSearch", () => {
   });
 
   it("waits 300ms before firing the three queries", async () => {
-    renderHook(() => useSpotlightSearch("bmw"), { wrapper });
+    const { rerender } = renderHook(({ query }) => useSpotlightSearch(query), {
+      wrapper,
+      initialProps: { query: "" },
+    });
+    rerender({ query: "bmw" });
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(299);
@@ -77,9 +81,10 @@ describe("useSpotlightSearch", () => {
   it("only queries once for rapid keystrokes", async () => {
     const { rerender } = renderHook(({ query }) => useSpotlightSearch(query), {
       wrapper,
-      initialProps: { query: "bm" },
+      initialProps: { query: "" },
     });
 
+    rerender({ query: "bm" });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(100);
     });
@@ -101,9 +106,11 @@ describe("useSpotlightSearch", () => {
   });
 
   it("returns results from all three sources", async () => {
-    const { result } = renderHook(() => useSpotlightSearch("bmw"), {
-      wrapper,
-    });
+    const { result, rerender } = renderHook(
+      ({ query }) => useSpotlightSearch(query),
+      { wrapper, initialProps: { query: "" } },
+    );
+    rerender({ query: "bmw" });
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300);
