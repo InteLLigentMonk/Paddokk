@@ -15,6 +15,16 @@
   font-size: 1rem;
 }
 
+/* Neutral shade for hover/keyboard selection so text stays readable in light and dark. */
+.action:hover,
+.action[data-selected] {
+  background-color: light-dark(
+    var(--mantine-color-gray-1),
+    var(--mantine-color-dark-5)
+  );
+  color: inherit;
+}
+
 .empty {
   font-size: 1rem;
 }

@@ -4,6 +4,7 @@ import { Car, Heart, Map as MapIcon, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { LinkProps } from "@tanstack/react-router";
 import type { JourneyDto, UserCarDto, UserDto } from "@/generated/api/schemas";
+import classes from "./app-spotlight.module.css";
 
 const iconProps = { size: 16, strokeWidth: 1.5 } as const;
 
@@ -81,6 +82,7 @@ function CategorySection({
       {rows.map((row) => (
         <Spotlight.Action
           key={row.key}
+          className={classes.action}
           closeSpotlightOnTrigger={false}
           onClick={() => onNavigate(row.navigation)}
         >
