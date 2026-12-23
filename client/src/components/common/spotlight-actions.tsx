@@ -1,10 +1,10 @@
 import { Avatar, Group, Stack, Text } from "@mantine/core";
 import { Spotlight } from "@mantine/spotlight";
 import { Car, Heart, Map as MapIcon, Users } from "lucide-react";
+import classes from "./app-spotlight.module.css";
 import type { ReactNode } from "react";
 import type { LinkProps } from "@tanstack/react-router";
 import type { JourneyDto, UserCarDto, UserDto } from "@/generated/api/schemas";
-import classes from "./app-spotlight.module.css";
 
 const iconProps = { size: 16, strokeWidth: 1.5 } as const;
 
