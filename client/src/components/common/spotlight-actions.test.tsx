@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildSpotlightActions } from "./spotlight-actions";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MantineProvider } from "@mantine/core";
+import { SpotlightResultsTable } from "./spotlight-actions";
 import type { JourneyDto, UserCarDto, UserDto } from "@/generated/api/schemas";
 
 function car(overrides: Partial<UserCarDto> = {}): UserCarDto {
@@ -10,6 +12,8 @@ function car(overrides: Partial<UserCarDto> = {}): UserCarDto {
     carMakeName: "BMW",
     carModelName: "M3",
     year: 1990,
+    subscriberCount: 4,
+    likeCount: 9,
     ...overrides,
   } as UserCarDto;
 }
@@ -20,6 +24,8 @@ function journey(overrides: Partial<JourneyDto> = {}): JourneyDto {
     title: "E30 restoration",
     ownerUsername: "alice",
     slug: "e30-restoration",
+    subscriberCount: 2,
+    likeCount: 7,
     ...overrides,
   } as JourneyDto;
 }
@@ -29,98 +35,97 @@ function user(overrides: Partial<UserDto> = {}): UserDto {
     id: "u1",
     username: "bob",
     displayName: "Bob Builder",
+    followerCount: 3,
     ...overrides,
   } as UserDto;
 }
 
-describe("buildSpotlightActions", () => {
-  it("returns no groups when every result list is empty", () => {
-    const actions = buildSpotlightActions(
-      { cars: [], journeys: [], users: [] },
-      vi.fn(),
-    );
+function renderTable(
+  results: Partial<{
+    cars: Array<UserCarDto>;
+    journeys: Array<JourneyDto>;
+    users: Array<UserDto>;
+  }>,
+  onNavigate = vi.fn(),
+) {
+  render(
+    <MantineProvider>
+      <SpotlightResultsTable
+        results={{ cars: [], journeys: [], users: [], ...results }}
+        onNavigate={onNavigate}
+      />
+    </MantineProvider>,
+  );
+  return onNavigate;
+}
 
-    expect(actions).toEqual([]);
+describe("SpotlightResultsTable", () => {
+  it("renders nothing when every result list is empty", () => {
+    renderTable({});
+    expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("groups results as Cars, Journeys and Users and omits empty groups", () => {
-    const actions = buildSpotlightActions(
-      { cars: [car()], journeys: [], users: [user()] },
-      vi.fn(),
-    );
-    expect(actions.map((group) => group.group)).toEqual(["Cars", "Users"]);
+  it("shows categories ordered Journeys, Cars, Users and omits empty ones", () => {
+    renderTable({ cars: [car()], users: [user()] });
+    const headings = screen.getAllByTestId("spotlight-category");
+    expect(headings.map((heading) => heading.textContent)).toEqual([
+      "Cars",
+      "Users",
+    ]);
   });
 
-  it("gives every action a leftSection icon", () => {
-    const actions = buildSpotlightActions(
-      { cars: [car()], journeys: [journey()], users: [user()] },
-      vi.fn(),
-    );
-    for (const group of actions) {
-      for (const action of group.actions) {
-        expect(action.leftSection).toBeTruthy();
-      }
-    }
+  it("puts Journeys above Cars above Users", () => {
+    renderTable({ cars: [car()], journeys: [journey()], users: [user()] });
+    const headings = screen.getAllByTestId("spotlight-category");
+    expect(headings.map((heading) => heading.textContent)).toEqual([
+      "Journeys",
+      "Cars",
+      "Users",
+    ]);
   });
 
-  it("deep-links a car to its detail route", () => {
-    const navigate = vi.fn();
-    const [group] = buildSpotlightActions(
-      { cars: [car()], journeys: [], users: [] },
-      navigate,
-    );
-    group.actions[0].onClick?.({} as never);
+  it("shows owner username under journey and car names", () => {
+    renderTable({ cars: [car()], journeys: [journey()] });
+    expect(screen.getAllByText("@alice")).toHaveLength(2);
+    expect(screen.getByText("1990 BMW M3")).toBeTruthy();
+  });
 
-    expect(navigate).toHaveBeenCalledWith({
+  it("shows follower and like counts", () => {
+    renderTable({ journeys: [journey()] });
+    expect(screen.getByLabelText("2 followers")).toBeTruthy();
+    expect(screen.getByLabelText("7 likes")).toBeTruthy();
+  });
+
+  it("shows only follower count for users", () => {
+    renderTable({ users: [user()] });
+    expect(screen.getByLabelText("3 followers")).toBeTruthy();
+    expect(screen.queryByLabelText(/likes/)).toBeNull();
+  });
+
+  it("deep-links a car", () => {
+    const onNavigate = renderTable({ cars: [car()] });
+    fireEvent.click(screen.getByText("1990 BMW M3"));
+    expect(onNavigate).toHaveBeenCalledWith({
       to: "/users/$username/cars/$slug",
       params: { username: "alice", slug: "m3-e30" },
     });
   });
 
-  it("deep-links a journey to its detail route", () => {
-    const navigate = vi.fn();
-    const [group] = buildSpotlightActions(
-      { cars: [], journeys: [journey()], users: [] },
-      navigate,
-    );
-    group.actions[0].onClick?.({} as never);
-
-    expect(navigate).toHaveBeenCalledWith({
+  it("deep-links a journey", () => {
+    const onNavigate = renderTable({ journeys: [journey()] });
+    fireEvent.click(screen.getByText("E30 restoration"));
+    expect(onNavigate).toHaveBeenCalledWith({
       to: "/users/$username/journeys/$slug",
       params: { username: "alice", slug: "e30-restoration" },
     });
   });
 
-  it("deep-links a user to their profile", () => {
-    const navigate = vi.fn();
-    const [group] = buildSpotlightActions(
-      { cars: [], journeys: [], users: [user()] },
-      navigate,
-    );
-    group.actions[0].onClick?.({} as never);
-
-    expect(navigate).toHaveBeenCalledWith({
+  it("deep-links a user", () => {
+    const onNavigate = renderTable({ users: [user()] });
+    fireEvent.click(screen.getByText("Bob Builder"));
+    expect(onNavigate).toHaveBeenCalledWith({
       to: "/users/$username",
       params: { username: "bob" },
     });
-  });
-
-  it("labels a car with year, make and model and keeps API order for users", () => {
-    const actions = buildSpotlightActions(
-      {
-        cars: [car()],
-        journeys: [],
-        users: [
-          user({ id: "1", username: "exact" }),
-          user({ id: "2", username: "exact2" }),
-        ],
-      },
-      vi.fn(),
-    );
-    expect(actions[0].actions[0].label).toBe("1990 BMW M3");
-    expect(actions[1].actions.map((action) => action.id)).toEqual([
-      "user-1",
-      "user-2",
-    ]);
   });
 });

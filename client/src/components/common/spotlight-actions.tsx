@@ -1,19 +1,29 @@
-import { Car, Map as MapIcon, User } from "lucide-react";
-import type {
-  SpotlightActionData,
-  SpotlightActionGroupData,
-} from "@mantine/spotlight";
-import type { useNavigate } from "@tanstack/react-router";
+import { Avatar, Group, Stack, Table, Text } from "@mantine/core";
+import { Car, Heart, Map as MapIcon, Users } from "lucide-react";
+import type { ReactNode } from "react";
+import type { LinkProps } from "@tanstack/react-router";
 import type { JourneyDto, UserCarDto, UserDto } from "@/generated/api/schemas";
 
-const iconProps = { size: 18, strokeWidth: 1.5 } as const;
+const iconProps = { size: 14, strokeWidth: 1.5 } as const;
 
-type Navigate = ReturnType<typeof useNavigate>;
-
-interface SpotlightResults {
+export interface SpotlightResults {
   cars: ReadonlyArray<UserCarDto>;
   journeys: ReadonlyArray<JourneyDto>;
   users: ReadonlyArray<UserDto>;
+}
+
+export type SpotlightNavigation = Pick<LinkProps, "to" | "params">;
+
+interface ResultRow {
+  key: string;
+  imageUrl: string | null | undefined;
+  fallbackIcon: ReactNode;
+  isUser: boolean;
+  name: string;
+  ownerUsername?: string;
+  followerCount: number;
+  likeCount?: number;
+  navigation: SpotlightNavigation;
 }
 
 function carLabel(car: UserCarDto): string {
@@ -23,56 +33,174 @@ function carLabel(car: UserCarDto): string {
   return label || car.customBuildName || car.nickname || car.slug;
 }
 
-/**
- * Maps search results to grouped Mantine Spotlight actions. Empty groups are
- * omitted. Result order within a group is preserved (the API already puts an
- * exact username match first for users).
- */
-export function buildSpotlightActions(
-  results: SpotlightResults,
-  navigate: Navigate,
-): Array<SpotlightActionGroupData> {
-  const carActions: Array<SpotlightActionData> = results.cars.map((car) => ({
-    id: `car-${car.id}`,
-    label: carLabel(car),
-    description: `by ${car.ownerUsername}`,
-    leftSection: <Car {...iconProps} />,
-    onClick: () =>
-      void navigate({
-        to: "/users/$username/cars/$slug",
-        params: { username: car.ownerUsername, slug: car.slug },
-      }),
-  }));
-
-  const journeyActions: Array<SpotlightActionData> = results.journeys.map(
-    (journey) => ({
-      id: `journey-${journey.id}`,
-      label: journey.title,
-      description: `by ${journey.ownerUsername}`,
-      leftSection: <MapIcon {...iconProps} />,
-      onClick: () =>
-        void navigate({
-          to: "/users/$username/journeys/$slug",
-          params: { username: journey.ownerUsername, slug: journey.slug },
-        }),
-    }),
+function Counts({
+  followerCount,
+  likeCount,
+}: {
+  followerCount: number;
+  likeCount?: number;
+}) {
+  return (
+    <Group gap="md" wrap="nowrap" justify="flex-end">
+      <Group
+        gap={4}
+        wrap="nowrap"
+        aria-label={`${followerCount} followers`}
+        c="dimmed"
+      >
+        <Users {...iconProps} aria-hidden />
+        <Text size="xs">{followerCount}</Text>
+      </Group>
+      {likeCount !== undefined && (
+        <Group
+          gap={4}
+          wrap="nowrap"
+          aria-label={`${likeCount} likes`}
+          c="dimmed"
+        >
+          <Heart {...iconProps} aria-hidden />
+          <Text size="xs">{likeCount}</Text>
+        </Group>
+      )}
+    </Group>
   );
+}
 
-  const userActions: Array<SpotlightActionData> = results.users.map((user) => ({
-    id: `user-${user.id}`,
-    label: user.displayName,
-    description: `@${user.username}`,
-    leftSection: <User {...iconProps} />,
-    onClick: () =>
-      void navigate({
-        to: "/users/$username",
-        params: { username: user.username },
-      }),
+function CategorySection({
+  title,
+  rows,
+  onNavigate,
+}: {
+  title: string;
+  rows: ReadonlyArray<ResultRow>;
+  onNavigate: (navigation: SpotlightNavigation) => void;
+}) {
+  return (
+    <Stack gap="xs">
+      <Text
+        data-testid="spotlight-category"
+        size="xs"
+        fw={600}
+        tt="uppercase"
+        c="dimmed"
+        px="sm"
+      >
+        {title}
+      </Text>
+      <Table
+        highlightOnHover
+        withRowBorders={false}
+        verticalSpacing="xs"
+        horizontalSpacing="sm"
+      >
+        <Table.Tbody>
+          {rows.map((row) => (
+            <Table.Tr
+              key={row.key}
+              style={{ cursor: "pointer" }}
+              onClick={() => onNavigate(row.navigation)}
+            >
+              <Table.Td w={1} style={{ whiteSpace: "nowrap" }}>
+                <Avatar
+                  src={row.imageUrl}
+                  radius={row.isUser ? "xl" : "sm"}
+                  size="md"
+                >
+                  {row.fallbackIcon}
+                </Avatar>
+              </Table.Td>
+              <Table.Td>
+                <Text size="sm" fw={500} lineClamp={1}>
+                  {row.name}
+                </Text>
+                {row.ownerUsername && (
+                  <Text size="xs" c="dimmed" lineClamp={1}>
+                    @{row.ownerUsername}
+                  </Text>
+                )}
+              </Table.Td>
+              <Table.Td w={1} style={{ whiteSpace: "nowrap" }}>
+                <Counts
+                  followerCount={row.followerCount}
+                  likeCount={row.likeCount}
+                />
+              </Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </Stack>
+  );
+}
+
+/**
+ * Spotlight results as one borderless 3-column table per category
+ * (image | name + owner | counts). Order: Journeys, Cars, Users. Categories
+ * without results are omitted.
+ */
+export function SpotlightResultsTable({
+  results,
+  onNavigate,
+}: {
+  results: SpotlightResults;
+  onNavigate: (navigation: SpotlightNavigation) => void;
+}) {
+  const journeyRows: Array<ResultRow> = results.journeys.map((journey) => ({
+    key: `journey-${journey.id}`,
+    imageUrl: journey.primaryImageUrl ?? journey.carPrimaryImageUrl,
+    fallbackIcon: <MapIcon size={18} strokeWidth={1.5} />,
+    isUser: false,
+    name: journey.title,
+    ownerUsername: journey.ownerUsername,
+    followerCount: journey.subscriberCount,
+    likeCount: journey.likeCount,
+    navigation: {
+      to: "/users/$username/journeys/$slug",
+      params: { username: journey.ownerUsername, slug: journey.slug },
+    },
+  }));
+  const carRows: Array<ResultRow> = results.cars.map((car) => ({
+    key: `car-${car.id}`,
+    imageUrl: car.primaryImageUrl,
+    fallbackIcon: <Car size={18} strokeWidth={1.5} />,
+    isUser: false,
+    name: carLabel(car),
+    ownerUsername: car.ownerUsername,
+    followerCount: car.subscriberCount,
+    likeCount: car.likeCount,
+    navigation: {
+      to: "/users/$username/cars/$slug",
+      params: { username: car.ownerUsername, slug: car.slug },
+    },
+  }));
+  const userRows: Array<ResultRow> = results.users.map((user) => ({
+    key: `user-${user.id}`,
+    imageUrl: user.avatarUrl,
+    fallbackIcon: user.displayName.charAt(0).toUpperCase(),
+    isUser: true,
+    name: user.displayName,
+    followerCount: user.followerCount,
+    navigation: { to: "/users/$username", params: { username: user.username } },
   }));
 
-  return [
-    { group: "Cars", actions: carActions },
-    { group: "Journeys", actions: journeyActions },
-    { group: "Users", actions: userActions },
-  ].filter((group) => group.actions.length > 0);
+  const sections = [
+    { title: "Journeys", rows: journeyRows },
+    { title: "Cars", rows: carRows },
+    { title: "Users", rows: userRows },
+  ].filter((section) => section.rows.length > 0);
+
+  if (sections.length === 0) return null;
+
+  return (
+    <Stack gap="md" p="sm">
+      {sections.map((section) => (
+        <CategorySection
+          key={section.title}
+          title={section.title}
+          rows={section.rows}
+          onNavigate={onNavigate}
+        />
+      ))}
+    </Stack>
+  );
 }
