@@ -49,10 +49,21 @@ export function useSpotlightSearch(rawQuery: string) {
     enabled,
   });
 
+  const rawTerm = rawQuery.trim();
+  const isDebouncing =
+    rawTerm !== term && rawTerm.length >= SPOTLIGHT_MINIMUM_TERM_LENGTH;
+
   return {
     cars: enabled ? (carsQuery.data?.cars ?? []) : [],
     journeys: enabled ? (journeysQuery.data?.journeys ?? []) : [],
     users: enabled ? (usersQuery.data?.items ?? []) : [],
+    // True while waiting for the debounce or for any of the searches.
+    isSearching:
+      isDebouncing ||
+      (enabled &&
+        (carsQuery.isFetching ||
+          journeysQuery.isFetching ||
+          usersQuery.isFetching)),
     isFetching:
       enabled &&
       (carsQuery.isFetching ||

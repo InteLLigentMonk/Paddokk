@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import type { LinkProps } from "@tanstack/react-router";
 import type { JourneyDto, UserCarDto, UserDto } from "@/generated/api/schemas";
 
-const iconProps = { size: 14, strokeWidth: 1.5 } as const;
+const iconProps = { size: 16, strokeWidth: 1.5 } as const;
 
 export interface SpotlightResults {
   cars: ReadonlyArray<UserCarDto>;
@@ -50,7 +50,7 @@ function Counts({
         c="dimmed"
       >
         <Users {...iconProps} aria-hidden />
-        <Text size="xs">{followerCount}</Text>
+        <Text size="md">{followerCount}</Text>
       </Group>
       {likeCount !== undefined && (
         <Group
@@ -60,7 +60,7 @@ function Counts({
           c="dimmed"
         >
           <Heart {...iconProps} aria-hidden />
-          <Text size="xs">{likeCount}</Text>
+          <Text size="md">{likeCount}</Text>
         </Group>
       )}
     </Group>
@@ -93,11 +93,11 @@ function CategorySection({
               {row.fallbackIcon}
             </Avatar>
             <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
-              <Text size="sm" fw={500} lineClamp={1}>
+              <Text size="md" fw={500} lineClamp={1}>
                 {row.name}
               </Text>
               {row.ownerUsername && (
-                <Text size="xs" c="dimmed" lineClamp={1}>
+                <Text size="md" c="dimmed" lineClamp={1}>
                   @{row.ownerUsername}
                 </Text>
               )}
