@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.52.0](https://github.com/InteLLigentMonk/Paddokk/compare/v0.51.0...v0.52.0) (2026-12-23)
+
+
+### Features
+
+* add functionality to search-bar ([#304](https://github.com/InteLLigentMonk/Paddokk/issues/304)) ([9cadd8c](https://github.com/InteLLigentMonk/Paddokk/commit/9cadd8c70824fdea88fa84c3f271bf8d3d9d540d))
+
+
+### Maintenance
+
+* stop tracking orval generated client ([#303](https://github.com/InteLLigentMonk/Paddokk/issues/303)) ([8ae5d9c](https://github.com/InteLLigentMonk/Paddokk/commit/8ae5d9cc002c05f65e983f8459728e7dff44c6e8))
+
 ## [0.51.0](https://github.com/InteLLigentMonk/Paddokk/compare/v0.50.1...v0.51.0) (2026-12-19)
 
 
