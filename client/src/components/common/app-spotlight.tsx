@@ -40,7 +40,7 @@ export function AppSpotlight() {
         leftSection={<Search {...iconProps} />}
         placeholder="Search cars, journeys and users..."
         classNames={{
-          search: showList
+          input: showList
             ? classes.search
             : `${classes.search} ${classes.searchWithoutResults}`,
         }}
