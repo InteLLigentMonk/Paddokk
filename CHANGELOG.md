@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.53.1](https://github.com/InteLLigentMonk/Paddokk/compare/v0.53.0...v0.53.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **ui:** correct spotlight search classNames and register stores route ([#309](https://github.com/InteLLigentMonk/Paddokk/issues/309)) ([f8ad9a0](https://github.com/InteLLigentMonk/Paddokk/commit/f8ad9a01c3f4cf52417102e97c601b44385c882d))
+
 ## [0.53.0](https://github.com/InteLLigentMonk/Paddokk/compare/v0.52.0...v0.53.0) (2026-12-23)
 
 
